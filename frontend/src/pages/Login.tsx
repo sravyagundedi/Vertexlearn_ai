@@ -37,8 +37,8 @@ export default function Login() {
 
   // Credential inputs
   const [fullName, setFullName] = useState('');
-  const [email, setEmail] = useState('student@vertexlearn.local');
-  const [password, setPassword] = useState('Password123!');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
   // 2FA state
@@ -414,7 +414,7 @@ export default function Login() {
           <>
             <p className="muted" style={{ marginBottom: '20px', fontSize: '13px', color: '#64748b' }}>
               {activeTab === 'login'
-                ? 'Sign in to access your courses with Two-Factor security.'
+                ? 'Sign in to access your courses and continue learning.'
                 : 'Create your VertexLearn AI student account to start learning.'}
             </p>
 
@@ -566,26 +566,6 @@ export default function Login() {
                   </div>
                 </div>
 
-                {/* 2FA Security Guarantee Banner */}
-                <div
-                  style={{
-                    background: '#f0fdf4',
-                    border: '1px solid #bbf7d0',
-                    borderRadius: '10px',
-                    padding: '10px 12px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    fontSize: '12px',
-                    color: '#15803d',
-                  }}
-                >
-                  <ShieldCheck size={16} style={{ flexShrink: 0 }} />
-                  <div>
-                    Two-Factor authentication is required. A one-time code will be dispatched to your email.
-                  </div>
-                </div>
-
                 <button
                   type="submit"
                   className="btn btn-primary"
@@ -607,9 +587,9 @@ export default function Login() {
                     boxShadow: '0 4px 12px rgba(37, 99, 235, 0.25)',
                   }}
                 >
-                  {loading ? 'Authenticating & Sending Code...' : (
+                  {loading ? 'Signing In...' : (
                     <>
-                      <ShieldCheck size={17} /> Sign In & Send Verification Code
+                      <LogIn size={17} /> Sign In
                     </>
                   )}
                 </button>
@@ -677,7 +657,7 @@ export default function Login() {
             {/* Demo Accounts Quick-Fill Helper */}
             <div style={{ marginTop: '24px', padding: '14px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px' }}>
               <div style={{ fontSize: '12px', fontWeight: 700, color: '#334155', marginBottom: '8px' }}>
-                ⚡ Quick Demo Accounts (Password: <b>Password123!</b>):
+                ⚡ Quick Sign-In (Password: <b>Password123!</b>):
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                 <button
@@ -714,7 +694,7 @@ export default function Login() {
                 <KeyRound size={26} />
               </div>
               <h2 style={{ fontSize: '20px', fontWeight: 800, color: '#0f172a', margin: '0 0 6px 0' }}>
-                Two-Factor Verification
+                Security Verification
               </h2>
               <p style={{ fontSize: '13px', color: '#64748b', margin: 0, lineHeight: 1.5 }}>
                 We sent a 6-digit verification code to<br />

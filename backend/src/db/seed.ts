@@ -1,5 +1,6 @@
 import bcrypt from 'bcryptjs';
 import { q, pool } from './pool.js';
+import { runMigrations } from './migrate.js';
 
 async function waitForDb(maxRetries = 20, delayMs = 1500) {
   for (let i = 1; i <= maxRetries; i++) {
@@ -17,14 +18,15 @@ async function waitForDb(maxRetries = 20, delayMs = 1500) {
 async function seed() {
   console.log('--- Starting VertexLearn AI Seed Data Population ---');
   await waitForDb();
+  await runMigrations();
 
   const passwordHash = await bcrypt.hash('Password123!', 12);
 
   // 1. Create / Ensure Demo Users
   const usersToSeed = [
-    { name: 'Demo Student', email: 'student@vertexlearn.local', role: 'student', avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120&auto=format&fit=crop&q=80' },
-    { name: 'Demo Instructor', email: 'instructor@vertexlearn.local', role: 'instructor', avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=120&auto=format&fit=crop&q=80' },
-    { name: 'Demo Admin', email: 'admin@vertexlearn.local', role: 'admin', avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=120&auto=format&fit=crop&q=80' },
+    { name: 'Alex Rivera', email: 'student@vertexlearn.local', role: 'student', avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120&auto=format&fit=crop&q=80' },
+    { name: 'Dr. Sarah Mitchell', email: 'instructor@vertexlearn.local', role: 'instructor', avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=120&auto=format&fit=crop&q=80' },
+    { name: 'Marcus Chen', email: 'admin@vertexlearn.local', role: 'admin', avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=120&auto=format&fit=crop&q=80' },
   ];
 
   const userMap = new Map<string, string>();
@@ -641,52 +643,49 @@ async function seed() {
 
       // Quiz
       if (mData.quiz) {
-        const quizRes = await q<any>(
-          `INSERT INTO quizzes (module_id, course_id, title, description, difficulty, passing_score, is_ai_generated)
-           VALUES ($1, $2, $3, $4, $5, $6, false)
-           ON CONFLICT DO NOTHING
-           RETURNING id`,
-          [moduleId, courseId, mData.quiz.title, mData.quiz.description, mData.quiz.difficulty, mData.quiz.passing_score]
+        const existingQuiz = await q<any>(
+          'SELECT id FROM quizzes WHERE module_id = $1 AND title = $2 LIMIT 1',
+          [moduleId, mData.quiz.title]
         );
-
-        let quizId = quizRes[0]?.id;
+        let quizId = existingQuiz[0]?.id;
         if (!quizId) {
-          const found = await q<any>('SELECT id FROM quizzes WHERE module_id = $1 AND title = $2', [
-            moduleId,
-            mData.quiz.title,
-          ]);
-          quizId = found[0]?.id;
+          const quizRes = await q<any>(
+            `INSERT INTO quizzes (module_id, course_id, title, description, difficulty, passing_score, is_ai_generated)
+             VALUES ($1, $2, $3, $4, $5, $6, false)
+             RETURNING id`,
+            [moduleId, courseId, mData.quiz.title, mData.quiz.description, mData.quiz.difficulty, mData.quiz.passing_score]
+          );
+          quizId = quizRes[0]?.id;
         }
 
         if (quizId) {
           for (let qIdx = 0; qIdx < mData.quiz.questions.length; qIdx++) {
             const qItem = mData.quiz.questions[qIdx];
-            const qqRes = await q<any>(
-              `INSERT INTO quiz_questions (quiz_id, question_text, question_type, order_index, explanation, points)
-               VALUES ($1, $2, 'mcq', $3, $4, 1)
-               ON CONFLICT DO NOTHING
-               RETURNING id`,
-              [quizId, qItem.text, qIdx + 1, qItem.explanation]
+            const existingQuestion = await q<any>(
+              'SELECT id FROM quiz_questions WHERE quiz_id = $1 AND question_text = $2 LIMIT 1',
+              [quizId, qItem.text]
             );
-
-            let questionId = qqRes[0]?.id;
+            let questionId = existingQuestion[0]?.id;
             if (!questionId) {
-              const found = await q<any>(
-                'SELECT id FROM quiz_questions WHERE quiz_id = $1 AND question_text = $2',
-                [quizId, qItem.text]
+              const qqRes = await q<any>(
+                `INSERT INTO quiz_questions (quiz_id, question_text, question_type, order_index, explanation, points)
+                 VALUES ($1, $2, 'mcq', $3, $4, 1)
+                 RETURNING id`,
+                [quizId, qItem.text, qIdx + 1, qItem.explanation]
               );
-              questionId = found[0]?.id;
+              questionId = qqRes[0]?.id;
             }
 
             if (questionId) {
-              // Delete old options and re-insert for freshness
-              await q('DELETE FROM quiz_options WHERE question_id = $1', [questionId]);
-              for (const opt of qItem.options) {
-                await q(
-                  `INSERT INTO quiz_options (question_id, option_text, is_correct)
-                   VALUES ($1, $2, $3)`,
-                  [questionId, opt.text, opt.correct]
-                );
+              const existingOptions = await q<any>('SELECT COUNT(*)::int AS c FROM quiz_options WHERE question_id = $1', [questionId]);
+              if (existingOptions[0].c === 0) {
+                for (const opt of qItem.options) {
+                  await q(
+                    `INSERT INTO quiz_options (question_id, option_text, is_correct)
+                     VALUES ($1, $2, $3)`,
+                    [questionId, opt.text, opt.correct]
+                  );
+                }
               }
             }
           }
@@ -738,15 +737,20 @@ async function seed() {
       await q('UPDATE enrollments SET progress_percent = $1 WHERE id = $2', [progressPercent, enrollmentId]);
     }
 
-    // Seed a completed quiz attempt for demo student
+    // Seed a completed quiz attempt for Alex Rivera if none exists yet
     const quiz = (await q<any>('SELECT id FROM quizzes WHERE course_id = $1 LIMIT 1', [fullstackCourse.id]))[0];
     if (quiz) {
-      await q(
-        `INSERT INTO quiz_attempts (quiz_id, user_id, score, total_questions, correct_answers, percentage, passed, submitted_at)
-         VALUES ($1, $2, 100, 3, 3, 100, true, now() - INTERVAL '1 day')
-         ON CONFLICT DO NOTHING`,
+      const existingAttempt = await q<any>(
+        'SELECT id FROM quiz_attempts WHERE quiz_id = $1 AND user_id = $2 LIMIT 1',
         [quiz.id, studentId]
       );
+      if (existingAttempt.length === 0) {
+        await q(
+          `INSERT INTO quiz_attempts (quiz_id, user_id, score, total_questions, correct_answers, percentage, passed, submitted_at)
+           VALUES ($1, $2, 100, 3, 3, 100, true, now() - INTERVAL '1 day')`,
+          [quiz.id, studentId]
+        );
+      }
     }
   }
 
@@ -767,9 +771,9 @@ async function seed() {
     [studentId]
   );
 
-  // 6. Curated Distinct Flashcards Across All Courses
-  await q('DELETE FROM user_flashcard_reviews');
-  await q('DELETE FROM flashcards');
+  // 6. Curated Distinct Flashcards Across All Courses (insert only if table is empty to preserve reviews)
+  const existingFlashcards = await q<any>('SELECT COUNT(*)::int AS c FROM flashcards');
+  if (existingFlashcards[0].c === 0) {
 
   const allCourses = await q<any>('SELECT id, title FROM courses');
   for (const c of allCourses) {
@@ -912,6 +916,7 @@ async function seed() {
         [c.id, firstModuleId, firstLectureId, item.question, item.answer]
       );
     }
+  }
   }
 
   console.log('--- VertexLearn AI Database Seeding Finished Successfully! ---');

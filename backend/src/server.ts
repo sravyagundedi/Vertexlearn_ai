@@ -1959,9 +1959,12 @@ app.patch('/api/v1/study-plans/:id/tasks/:taskId', requireAuth, async (req: Auth
 // ============================================================================
 
 async function aiProxy(path: string, body: any) {
-  const serviceUrl = process.env.AI_SERVICE_URL || 'http://ai-service:8001';
+  let serviceUrl = (process.env.AI_SERVICE_URL || 'http://ai-service:8001').trim().replace(/\/+$/, '');
+  if (!/^https?:\/\//i.test(serviceUrl)) {
+    serviceUrl = `http://${serviceUrl}`;
+  }
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 6000); // 6s timeout
+  const timeoutId = setTimeout(() => controller.abort(), 15000); // 15s timeout for LLM calls
 
   try {
     const r = await fetch(`${serviceUrl}${path}`, {
@@ -2801,5 +2804,5 @@ app.get('/api/v1/admin/analytics/overview', requireAuth, requireRole('admin'), a
 // Attach global error handler
 app.use(errorHandler);
 
-const PORT = process.env.PORT || 8000;
-app.listen(PORT, () => console.log(`VertexLearn LMS API server listening on port ${PORT}`));
+const PORT = Number(process.env.PORT) || 8000;
+app.listen(PORT, '0.0.0.0', () => console.log(`VertexLearn LMS API server listening on port ${PORT}`));

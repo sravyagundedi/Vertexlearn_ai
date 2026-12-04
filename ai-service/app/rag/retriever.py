@@ -6,26 +6,31 @@ def retrieve(course_id: str | None, query: str, k: int = 4):
     qv = demo_embedding(query)
     qv_str = '[' + ','.join(map(str, qv)) + ']'
     with psycopg.connect(DATABASE_URL) as conn:
-        if course_id:
-            rows = conn.execute(
-                '''SELECT dc.id, dc.lecture_id, dc.chunk_text, dc.embedding <=> %s::vector AS distance, l.title, c.title AS course_title
-                   FROM document_chunks dc
-                   LEFT JOIN lectures l ON l.id = dc.lecture_id
-                   LEFT JOIN courses c ON c.id = dc.course_id
-                   WHERE dc.course_id = %s AND dc.embedding IS NOT NULL 
-                   ORDER BY dc.embedding <=> %s::vector LIMIT %s''',
-                (qv_str, course_id, qv_str, k)
-            ).fetchall()
-        else:
-            rows = conn.execute(
-                '''SELECT dc.id, dc.lecture_id, dc.chunk_text, dc.embedding <=> %s::vector AS distance, l.title, c.title AS course_title
-                   FROM document_chunks dc
-                   LEFT JOIN lectures l ON l.id = dc.lecture_id
-                   LEFT JOIN courses c ON c.id = dc.course_id
-                   WHERE dc.embedding IS NOT NULL 
-                   ORDER BY dc.embedding <=> %s::vector LIMIT %s''',
-                (qv_str, qv_str, k)
-            ).fetchall()
+        rows = []
+        try:
+            if course_id:
+                rows = conn.execute(
+                    '''SELECT dc.id, dc.lecture_id, dc.chunk_text, dc.embedding <=> %s::vector AS distance, l.title, c.title AS course_title
+                       FROM document_chunks dc
+                       LEFT JOIN lectures l ON l.id = dc.lecture_id
+                       LEFT JOIN courses c ON c.id = dc.course_id
+                       WHERE dc.course_id = %s AND dc.embedding IS NOT NULL 
+                       ORDER BY dc.embedding <=> %s::vector LIMIT %s''',
+                    (qv_str, course_id, qv_str, k)
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    '''SELECT dc.id, dc.lecture_id, dc.chunk_text, dc.embedding <=> %s::vector AS distance, l.title, c.title AS course_title
+                       FROM document_chunks dc
+                       LEFT JOIN lectures l ON l.id = dc.lecture_id
+                       LEFT JOIN courses c ON c.id = dc.course_id
+                       WHERE dc.embedding IS NOT NULL 
+                       ORDER BY dc.embedding <=> %s::vector LIMIT %s''',
+                    (qv_str, qv_str, k)
+                ).fetchall()
+        except Exception:
+            conn.rollback()
+            rows = []
 
         if rows:
             return [
