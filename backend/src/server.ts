@@ -1961,10 +1961,11 @@ app.patch('/api/v1/study-plans/:id/tasks/:taskId', requireAuth, async (req: Auth
 async function aiProxy(path: string, body: any) {
   let serviceUrl = (process.env.AI_SERVICE_URL || 'http://ai-service:8001').trim().replace(/\/+$/, '');
   if (!/^https?:\/\//i.test(serviceUrl)) {
-    serviceUrl = `http://${serviceUrl}`;
+    const isPublicHost = /\.(onrender\.com|up\.railway\.app|fly\.dev|koyeb\.app|vercel\.app)$/i.test(serviceUrl);
+    serviceUrl = `${isPublicHost ? 'https' : 'http'}://${serviceUrl}`;
   }
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 15000); // 15s timeout for LLM calls
+  const timeoutId = setTimeout(() => controller.abort(), 60000); // 60s timeout for LLM calls & free-tier cold starts
 
   try {
     const r = await fetch(`${serviceUrl}${path}`, {

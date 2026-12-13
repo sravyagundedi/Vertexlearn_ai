@@ -1,0 +1,63 @@
+services:
+  # 1. Python FastAPI AI Microservice (Free Tier, No Credit Card)
+  - type: web
+    name: vertexlearn-ai-service
+    runtime: python
+    plan: free
+    rootDir: ai-service
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: DATABASE_URL
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: ANTHROPIC_MODEL
+        value: claude-3-5-sonnet-latest
+
+  # 2. Node.js + Express Core LMS API (Free Tier, No Credit Card)
+  - type: web
+    name: vertexlearn-backend
+    runtime: node
+    plan: free
+    rootDir: backend
+    buildCommand: npm install --include=dev && npm run build
+    startCommand: node dist/db/seed.js && node dist/server.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_SSL
+        value: "true"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: AI_SERVICE_URL
+        fromService:
+          type: web
+          name: vertexlearn-ai-service
+          property: host
+
+  # 3. React + Vite Frontend (Always-Free Global Static CDN)
+  - type: web
+    name: vertexlearn-frontend
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm install --include=dev && npm run build
+    staticPublishPath: dist
+    envVars:
+      - key: VITE_API_URL
+        fromService:
+          type: web
+          name: vertexlearn-backend
+          property: host
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
