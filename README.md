@@ -44,3 +44,8 @@ AI calls run in demo mode until `ANTHROPIC_API_KEY` is supplied to the AI servic
 ## Production direction
 
 Replace demo embeddings with a real embedding provider, connect S3/MinIO for media, add HLS/CDN delivery, background workers, transactional refresh-token storage, observability, and cloud deployment as described in `docs/prd-summary.md`.
+
+DEPLOYMENT url:
+Frontend URL-  https://vertexlearn-frontend.onrender.com
+Backend URL- https://vertexlearn-backend-v9al.onrender.com
+AI_Services URL- https://vertexlearn-ai-service-b2mn.onrender.com
